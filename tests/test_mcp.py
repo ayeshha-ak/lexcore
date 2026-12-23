@@ -126,6 +126,30 @@ def test_bad_arguments_and_unknown_tool():
     assert r["error"]["code"] == -32602
 
 
+def test_integer_arguments_reject_booleans_and_out_of_range_values():
+    cases = [
+        call("search_provisions", query="the", limit=True),
+        call("search_provisions", query="the", limit=0),
+        call("search_provisions", query="the", limit=101),
+        call("drift_status", days=False),
+    ]
+    for msg in cases:
+        (r,) = rpc(msg)
+        assert r["result"]["isError"] is True, msg
+    (r,) = rpc(call("search_provisions", query="the", limit=True))
+    assert "must be an integer" in r["result"]["content"][0]["text"]
+    (r,) = rpc(call("search_provisions", query="the", limit=101))
+    assert "must be at most 100" in r["result"]["content"][0]["text"]
+    (r,) = rpc(call("search_provisions", query="the", limit=100))
+    assert r["result"].get("isError") is not True
+
+
+def test_search_provisions_schema_declares_its_maximum_limit():
+    tool = next(t for t in TOOLS if t["name"] == "search_provisions")
+    assert tool["inputSchema"]["properties"]["limit"]["maximum"] == 100
+    assert "at most 100" in tool["description"]
+
+
 def test_search_observations_coverage_drift():
     r = rpc(
         call("search_provisions", 1, query="holding period", jurisdiction="us", limit=5),
