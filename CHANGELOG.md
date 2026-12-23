@@ -7,6 +7,8 @@ Lake package, the Python package and the agent plugin. Release tags are `v0.x.y`
 
 ## Unreleased
 
+- `lexcore guide` shows `--corpus DIR` before the command (`lexcore [--corpus DIR] verify`), where
+  the CLI accepts it, and lists it under a new `global_options` key (#127).
 - `lexcore mcp` rejects `true`/`false` for integer arguments, and `search_provisions` declares
   and enforces its maximum `limit` of 100 instead of capping silently (#129).
 - Register: New Zealand (`register/nz.yml`), added beyond the G20 scope on the owner's decision
