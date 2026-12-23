@@ -1,9 +1,11 @@
+import argparse
 import json
+import re
 import shutil
 
 import pytest
 
-from lexcore.cli import main
+from lexcore.cli import build_parser, main
 from lexcore.corpus import default_corpus_dir
 from lexcore.ingest.manifest import SCHEMA, load_manifest
 
@@ -110,6 +112,43 @@ def test_guide(capsys):
         "show",
         "fetch",
     }
+
+
+def _option_strings(parser: argparse.ArgumentParser) -> set[str]:
+    return {opt for action in parser._actions for opt in action.option_strings}
+
+
+def test_guide_usage_flags_belong_to_the_right_parser():
+    """Flags written before a command name are top-level options; flags after it are the
+    subcommand's own, so an agent can copy every usage line as written (#127)."""
+    from lexcore.guide import GUIDE
+
+    top = build_parser()
+    subparsers = next(a for a in top._actions if isinstance(a, argparse._SubParsersAction))
+    for command in GUIDE["commands"]:
+        words = command["usage"].split()
+        assert words[0] == "lexcore", command["usage"]
+        at = words.index(command["name"])
+        before = re.findall(r"--[a-z][a-z-]*", " ".join(words[1:at]))
+        after = re.findall(r"--[a-z][a-z-]*", " ".join(words[at + 1 :]))
+        sub = subparsers.choices[command["name"]]
+        assert set(before) <= _option_strings(top), command["usage"]
+        assert set(after) <= _option_strings(sub), command["usage"]
+
+
+def test_guide_text_shows_the_global_corpus_option(capsys):
+    assert main(["guide"]) == 0
+    out = capsys.readouterr().out
+    assert "Global options:" in out
+    assert "--corpus DIR  Goes before the command" in out
+    assert "lexcore [--corpus DIR] verify [--json]" in out
+
+
+def test_guide_json_lists_global_options(capsys):
+    assert main(["guide", "--json"]) == 0
+    g = json.loads(capsys.readouterr().out)
+    assert g["guide_version"] == 1
+    assert "--corpus DIR" in g["global_options"]
 
 
 def test_fetch_needs_a_doc(capsys):
