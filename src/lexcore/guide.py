@@ -28,10 +28,16 @@ GUIDE: dict[str, Any] = {
         "2": "usage error",
         "3": "fetch: no drift found, but some document must be checked by hand (403/429)",
     },
+    "global_options": {
+        "--corpus DIR": (
+            "Goes before the command and applies to every command: lexcore --corpus DIR <command>. "
+            "Default: $LEXCORE_CORPUS, else ./corpus, else the bundled corpus."
+        ),
+    },
     "commands": [
         {
             "name": "verify",
-            "usage": "lexcore verify [--corpus DIR] [--json]",
+            "usage": "lexcore [--corpus DIR] verify [--json]",
             "does": "Re-hash every provision and manifest entry against corpus/MANIFEST.json.",
         },
         {
@@ -115,7 +121,9 @@ def guide_json() -> dict[str, Any]:
 
 def guide_text() -> str:
     g = GUIDE
-    lines = [f"lexcore {__version__}", "", g["summary"], "", g["caveat"], "", "Commands:"]
+    lines = [f"lexcore {__version__}", "", g["summary"], "", g["caveat"], "", "Global options:"]
+    lines += [f"  {k}  {v}" for k, v in g["global_options"].items()]
+    lines += ["", "Commands:"]
     for c in g["commands"]:
         lines.append(f"  {c['usage']}")
         lines.append(f"      {c['does']}")
