@@ -39,6 +39,7 @@ INSTRUCTIONS = (
 
 _STR = {"type": "string"}
 _INT = {"type": "integer", "minimum": 1}
+_SEARCH_LIMIT = {"type": "integer", "minimum": 1, "maximum": 100}
 
 
 def _schema(props: dict, required: tuple[str, ...] = ()) -> dict:
@@ -69,10 +70,11 @@ TOOLS: list[dict] = [
             "Provisions whose id, heading or text contain every word of the query "
             "(case-insensitive). Optional filters: source (e.g. 'ecfr') and jurisdiction "
             "(register code, e.g. 'gb', 'us', 'eu'). Returns ids, hashes and snippets; use "
-            "get_provision for the full text."
+            "get_provision for the full text. limit is at most 100 results."
         ),
         "inputSchema": _schema(
-            {"query": _STR, "source": _STR, "jurisdiction": _STR, "limit": _INT}, ("query",)
+            {"query": _STR, "source": _STR, "jurisdiction": _STR, "limit": _SEARCH_LIMIT},
+            ("query",),
         ),
     },
     {
@@ -157,10 +159,16 @@ class Server:
         if missing:
             raise ToolError(f"missing argument(s): {', '.join(missing)}")
         for k, v in args.items():
-            want = schema["properties"][k]["type"]
-            ok = isinstance(v, str) if want == "string" else isinstance(v, int) and v >= 1
-            if not ok:
-                raise ToolError(f"argument {k!r} must be a {want}")
+            prop = schema["properties"][k]
+            if prop["type"] == "string":
+                if not isinstance(v, str):
+                    raise ToolError(f"argument {k!r} must be a string")
+                continue
+            # bool is a subclass of int, but JSON Schema's "integer" does not accept true/false.
+            if isinstance(v, bool) or not isinstance(v, int) or v < prop["minimum"]:
+                raise ToolError(f"argument {k!r} must be an integer")
+            if "maximum" in prop and v > prop["maximum"]:
+                raise ToolError(f"argument {k!r} must be at most {prop['maximum']}")
         return fn(**args)
 
     def tool_get_provision(self, id: str) -> dict:
